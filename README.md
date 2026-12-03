@@ -12,3 +12,4 @@
 - **Week 06**: [Масиви](https://github.com/alexsrebrov/UP-Practicum-3group/tree/main/Week06) [[Задачи](https://github.com/alexsrebrov/UP-Practicum-3group/tree/main/Week06/tasks)]
 - **Week 07**: [Многомерни масиви](https://github.com/alexsrebrov/UP-Practicum-3group/tree/main/Week07) [[Задачи](https://github.com/alexsrebrov/UP-Practicum-3group/tree/main/Week07/tasks)]
 - **Week 08**: [Многомерни масиви](https://github.com/alexsrebrov/UP-Practicum-3group/tree/main/Week08) [[Задачи](https://github.com/alexsrebrov/UP-Practicum-3group/tree/main/Week08/tasks)]
+- **Week 09**: [Побитови операции](https://github.com/alexsrebrov/UP-Practicum-3group/tree/main/Week09) [[Задачи](https://github.com/alexsrebrov/UP-Practicum-3group/tree/main/Week09/tasks)]
