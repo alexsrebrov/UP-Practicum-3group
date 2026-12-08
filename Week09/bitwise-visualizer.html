@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Побитови операции</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --surface: #ffffff;
+    --surface-2: #eef0f4;
+    --border: #d5d9e0;
+    --text: #1d2330;
+    --muted: #667085;
+    --accent: #2f6fde;
+    --accent-ink: #ffffff;
+    --one: #2f6fde;
+    --one-ink: #ffffff;
+    --zero: #ffffff;
+    --zero-ink: #8a93a3;
+    --unk: #f1f2f5;
+    --col: rgba(255, 184, 0, 0.22);
+    --focus: #f0a500;
+    --changed: #e5484d;
+    --new: #2aa36b;
+    --code-bg: #1e2330;
+    --code-ink: #c9d1e0;
+    --code-hl: #f0a500;
+    --code-hl-ink: #1d2330;
+    --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .1);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #12151c;
+      --surface: #1a1f29;
+      --surface-2: #232a36;
+      --border: #333c4b;
+      --text: #e6e9ef;
+      --muted: #98a2b3;
+      --accent: #5b8ff0;
+      --one: #4f86ee;
+      --zero: #1f2531;
+      --zero-ink: #6b7587;
+      --unk: #262d3a;
+      --col: rgba(255, 184, 0, 0.16);
+      --code-bg: #0e1118;
+      --shadow: none;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #12151c;
+    --surface: #1a1f29;
+    --surface-2: #232a36;
+    --border: #333c4b;
+    --text: #e6e9ef;
+    --muted: #98a2b3;
+    --accent: #5b8ff0;
+    --one: #4f86ee;
+    --zero: #1f2531;
+    --zero-ink: #6b7587;
+    --unk: #262d3a;
+    --col: rgba(255, 184, 0, 0.16);
+    --code-bg: #0e1118;
+    --shadow: none;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 12px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 { font-size: 18px; margin: 0; font-weight: 650; }
+  header h1 span { color: var(--muted); font-weight: 400; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .seg button {
+    border: 0; background: var(--surface); color: var(--text);
+    padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer;
+  }
+  .seg button + button { border-left: 1px solid var(--border); }
+  .seg button.on { background: var(--accent); color: var(--accent-ink); }
+
+  main { max-width: 1200px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+
+  /* ---------- stage ---------- */
+  .stage {
+    --cell: 44px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    padding: 20px 16px;
+    overflow-x: auto;
+    min-height: 260px;
+  }
+  .stage.w16 { --cell: 32px; }
+  .stage.w32 { --cell: 24px; }
+  .grid { display: inline-flex; flex-direction: column; gap: 10px; min-width: 100%; }
+  .r { display: flex; align-items: center; gap: 12px; }
+  .lbl {
+    width: 92px; flex: none; text-align: right;
+    font-weight: 600; font-size: 14px; color: var(--text); white-space: nowrap;
+  }
+  .cells { display: flex; gap: 3px; flex: none; }
+  .cell {
+    width: var(--cell); height: var(--cell);
+    border-radius: 6px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: calc(var(--cell) * .42); font-weight: 700;
+    border: 2px solid var(--border);
+    position: relative;
+    transition: background-color .25s, color .25s, border-color .25s;
+    overflow: hidden;
+  }
+  .cell.gap { margin-left: 8px; }
+  .cell.one { background: var(--one); color: var(--one-ink); border-color: var(--one); }
+  .cell.zero { background: var(--zero); color: var(--zero-ink); }
+  .cell.unk { background: var(--unk); color: var(--muted); border-style: dashed; }
+  .cell.colhl::after {
+    content: ""; position: absolute; inset: -2px; border-radius: 6px;
+    background: var(--col); pointer-events: none;
+  }
+  .cell.focus { border-color: var(--focus); box-shadow: 0 0 0 2px var(--focus); }
+  .cell.changed { border-color: var(--changed); box-shadow: 0 0 0 2px var(--changed); }
+  .cell.new { border-color: var(--new); box-shadow: 0 0 0 2px var(--new); }
+  .cell.new span { animation: pop .35s ease-out; }
+  .cell.dim { opacity: .45; }
+  .cell.h {
+    height: auto; min-height: 30px; border: 0; background: transparent;
+    font-size: 12px; font-weight: 600; color: var(--muted);
+  }
+  .cell.h small { font-size: 9px; font-weight: 400; line-height: 1; }
+  .cell.h.colhl { color: var(--focus); }
+  .cell.h.colhl::after { display: none; }
+  .val { font-size: 14px; white-space: nowrap; color: var(--text); }
+  .val small { color: var(--muted); margin-left: 6px; font-size: 12px; }
+  .drop {
+    font-size: 12px; color: var(--changed); white-space: nowrap;
+    border: 1px dashed var(--changed); border-radius: 6px; padding: 1px 6px;
+  }
+  .anim-left { animation: slideL .45s ease-out; }
+  .anim-right { animation: slideR .45s ease-out; }
+  @keyframes slideL { from { transform: translateX(calc(var(--cell) + 3px)); opacity: .3; } to { transform: none; opacity: 1; } }
+  @keyframes slideR { from { transform: translateX(calc(-1 * (var(--cell) + 3px))); opacity: .3; } to { transform: none; opacity: 1; } }
+  @keyframes pop { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 18px; font-size: 12px; color: var(--muted); }
+  .legend i {
+    display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 5px;
+    border: 2px solid var(--border);
+  }
+
+  /* ---------- bottom area ---------- */
+  .bottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  @media (max-width: 860px) { .bottom { grid-template-columns: minmax(0, 1fr); } }
+  .panel {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    box-shadow: var(--shadow); padding: 14px 16px;
+  }
+  .panel h2 {
+    font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+    margin: 0 0 8px; font-weight: 650;
+  }
+  .group { margin-bottom: 10px; }
+  .group-name { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .ops { display: flex; flex-wrap: wrap; gap: 6px; }
+  .op {
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+    border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer;
+  }
+  .op:hover { border-color: var(--accent); }
+  .op.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .inputs { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 12px; }
+  .field { display: flex; flex-direction: column; gap: 3px; }
+  .field label { font-size: 12px; color: var(--muted); }
+  .field input {
+    width: 120px; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text); font: 14px ui-monospace, Menlo, Consolas, monospace;
+  }
+  .field input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .btn {
+    border: 0; border-radius: 8px; padding: 8px 14px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+    background: var(--accent); color: var(--accent-ink);
+  }
+  .btn.ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .err { color: var(--changed); font-size: 13px; margin-top: 6px; min-height: 1em; }
+
+  .status { min-height: 92px; font-size: 15px; }
+  .status b { color: var(--accent); }
+  .vars { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .var { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 2px 8px; font-size: 13px; }
+  .code {
+    margin-top: 12px; background: var(--code-bg); color: var(--code-ink); border-radius: 8px;
+    padding: 10px 0; font: 13px/1.6 ui-monospace, Menlo, Consolas, monospace; overflow-x: auto;
+  }
+  .code div { padding: 0 14px; white-space: pre; transition: background-color .2s; }
+  .code div.hl { background: var(--code-hl); color: var(--code-hl-ink); font-weight: 700; }
+
+  .playbar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px;
+    box-shadow: var(--shadow);
+  }
+  .playbar button {
+    width: 38px; height: 34px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text); cursor: pointer; font-size: 15px;
+  }
+  .playbar button.main { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); width: 46px; }
+  .playbar input[type=range] { accent-color: var(--accent); }
+  #progress { flex: 1; min-width: 140px; }
+  .stepno { font-size: 13px; color: var(--muted); min-width: 92px; text-align: right; }
+  .speed { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .speed input { width: 90px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Побитови операции <span>— визуализация стъпка по стъпка</span></h1>
+  <div class="seg" id="widthSeg" aria-label="Брой битове">
+    <button data-w="8" class="on">8 бита</button>
+    <button data-w="16">16 бита</button>
+    <button data-w="32">32 бита</button>
+  </div>
+</header>
+
+<main>
+  <section class="stage" id="stage" aria-live="polite"></section>
+
+  <div class="playbar">
+    <button id="bFirst" title="Към началото (Home)">⏮</button>
+    <button id="bPrev" title="Стъпка назад (←)">◀</button>
+    <button id="bPlay" class="main" title="Пусни / Пауза (Space)">▶</button>
+    <button id="bNext" title="Стъпка напред (→)">▶︎|</button>
+    <button id="bLast" title="Към края (End)">⏭</button>
+    <input type="range" id="progress" min="0" max="0" value="0" aria-label="Стъпка">
+    <span class="stepno" id="stepno">0 / 0</span>
+    <span class="speed">Скорост <input type="range" id="speed" min="0" max="4" value="2" step="1"> <span id="speedLbl">1×</span></span>
+  </div>
+
+  <div class="bottom">
+    <section class="panel">
+      <h2>Операция</h2>
+      <div id="opGroups"></div>
+      <div class="inputs">
+        <div class="field" id="fA"><label for="inA" id="lA">a</label><input id="inA" value="45"></div>
+        <div class="field" id="fB"><label for="inB" id="lB">b</label><input id="inB" value="27"></div>
+        <div class="field" id="fK"><label for="inK" id="lK">k</label><input id="inK" value="3"></div>
+        <button class="btn" id="go">Старт</button>
+        <button class="btn ghost" id="rnd">Случайни</button>
+      </div>
+      <div class="err" id="err"></div>
+      <div class="hint">Числата може да са десетични (<span class="mono">45</span>), двоични (<span class="mono">0b101101</span>) или шестнадесетични (<span class="mono">0x2D</span>). Работим с <b>unsigned</b> числа.</div>
+    </section>
+
+    <section class="panel">
+      <h2>Какво се случва</h2>
+      <div class="status" id="status"></div>
+      <div class="vars" id="vars"></div>
+      <div class="code" id="code"></div>
+    </section>
+  </div>
+</main>
+
+<script>
+(() => {
+  // ---------- helpers ----------
+  const bitsOf = (v, w) => { const a = []; for (let i = 0; i < w; i++) a.push(Math.floor(v / 2 ** i) % 2); return a; };
+  const valOf = bits => bits.reduce((s, b, i) => s + (b === 1 ? 2 ** i : 0), 0);
+  const hex = (v, w) => '0x' + v.toString(16).toUpperCase().padStart(w / 4, '0');
+  const bin = bits => bits.slice().reverse().join('');
+  const row = (label, bits, marks = {}, opts = {}) => ({ label, bits: bits.slice(), marks, ...opts });
+  const shl1 = (X, w) => [0, ...X.slice(0, w - 1)];
+  const shr1 = X => [...X.slice(1), 0];
+
+  function parseNum(s) {
+    s = String(s).trim().toLowerCase().replace(/[_\s']/g, '');
+    if (!s) return null;
+    let v;
+    if (/^0b[01]+$/.test(s)) v = parseInt(s.slice(2), 2);
+    else if (/^0x[0-9a-f]+$/.test(s)) v = parseInt(s.slice(2), 16);
+    else if (/^\d+$/.test(s)) v = parseInt(s, 10);
+    else return null;
+    return Number.isFinite(v) ? v : null;
+  }
+
+  // ---------- operation builders ----------
+  function binOp(sym, f, why) {
+    return {
+      inputs: ['a', 'b'],
+      code: [`unsigned r;`, `for (int i = 0; i < W; i++)`, `    r[i] = a[i] ${sym} b[i];`, `// r == a ${sym} b`],
+      build(a, b, k, w) {
+        const A = bitsOf(a, w), B = bitsOf(b, w), R = Array(w).fill(null), S = [];
+        const res = `a ${sym} b`;
+        S.push({ rows: [row('a', A), row('b', B), row(res, R)], line: 0,
+          msg: `a = <b>${a}</b>, b = <b>${b}</b>. Сравняваме битовете <b>позиция по позиция</b>, започвайки от бит 0 (най-десния).` });
+        for (let i = 0; i < w; i++) {
+          R[i] = f(A[i], B[i]);
+          S.push({ rows: [row('a', A, { [i]: 'focus' }), row('b', B, { [i]: 'focus' }), row(res, R, { [i]: 'new' })],
+            col: i, line: 2, msg: `Бит ${i}: ${A[i]} ${sym} ${B[i]} = <b>${R[i]}</b> — ${why(A[i], B[i], R[i])}.` });
+        }
+        S.push({ rows: [row('a', A), row('b', B), row(res, R)], line: 3,
+          msg: `Готово: <b>${a} ${sym} ${b} = ${valOf(R)}</b> (${bin(R)}).` });
+        return S;
+      }
+    };
+  }
+
+  function shiftOp(dir) {
+    const sym = dir === 'left' ? '<<' : '>>';
+    return {
+      inputs: ['a', 'k'],
+      code: [`unsigned r = a;`, `for (int s = 0; s < k; s++)`, dir === 'left' ? `    r = r << 1;   // × 2` : `    r = r >> 1;   // / 2`,
+        dir === 'left' ? `// a << k == a * 2^k` : `// a >> k == a / 2^k`],
+      build(a, b, k, w) {
+        const A = bitsOf(a, w); let X = A.slice(); const S = [], dropped = [];
+        S.push({ rows: [row('a', A), row(`a ${sym} 0`, X)], line: 0,
+          msg: `a = <b>${a}</b>. Ще изместим битовете с <b>${k}</b> позиции ${dir === 'left' ? 'наляво' : 'надясно'}.` });
+        let lost = false;
+        for (let s = 1; s <= k; s++) {
+          const prev = valOf(X);
+          let d;
+          if (dir === 'left') { d = X[w - 1]; X = shl1(X, w); }
+          else { d = X[0]; X = shr1(X); }
+          dropped.push(d);
+          if (d === 1) lost = true;
+          const inPos = dir === 'left' ? 0 : w - 1, outPos = dir === 'left' ? w - 1 : 0;
+          let note;
+          if (dir === 'left') note = d === 0 ? `${prev} × 2 = <b>${valOf(X)}</b>` : `отпадна единица — <b>преливане</b>, вече не е просто ×2 (${valOf(X)})`;
+          else note = `${prev} / 2 = <b>${valOf(X)}</b>${d ? ' (остатъкът 1 се губи)' : ''}`;
+          S.push({ rows: [row('a', A), row(`a ${sym} ${s}`, X, { [inPos]: 'new' }, { anim: dir, dropped: dropped.slice() })],
+            line: 2, msg: `Изместване №${s}: бит ${outPos} (<b>${d}</b>) отпада, ${dir === 'left' ? 'отдясно' : 'отляво'} влиза 0. ${note}.` });
+        }
+        const r = valOf(X);
+        let fin;
+        if (dir === 'left') fin = lost ? `${a} << ${k} = <b>${r}</b>. Единици „излязоха" извън ${w} бита, затова резултатът ≠ ${a} × 2^${k}.` : `${a} << ${k} = <b>${r}</b> = ${a} × 2^${k}.`;
+        else fin = `${a} >> ${k} = <b>${r}</b> = ${a} / 2^${k} (целочислено деление).`;
+        S.push({ rows: [row('a', A), row(`a ${sym} ${k}`, X, {}, { dropped })], line: 3, msg: fin });
+        return S;
+      }
+    };
+  }
+
+  const NOT = {
+    inputs: ['a'],
+    code: [`unsigned r;`, `for (int i = 0; i < W; i++)`, `    r[i] = !a[i];`, `// r == ~a`],
+    build(a, b, k, w) {
+      const A = bitsOf(a, w), R = Array(w).fill(null), S = [];
+      S.push({ rows: [row('a', A), row('~a', R)], line: 0, msg: `a = <b>${a}</b>. Операторът ~ обръща <b>всеки</b> бит — включително водещите нули.` });
+      for (let i = 0; i < w; i++) {
+        R[i] = 1 - A[i];
+        S.push({ rows: [row('a', A, { [i]: 'focus' }), row('~a', R, { [i]: 'new' })], col: i, line: 2, msg: `Бит ${i}: ${A[i]} → <b>${R[i]}</b>.` });
+      }
+      S.push({ rows: [row('a', A), row('~a', R)], line: 3,
+        msg: `~${a} = <b>${valOf(R)}</b> = 2^${w} − 1 − ${a}. (Ако типът е <span class="mono">int</span> със знак, същите битове означават ${-a - 1}.)` });
+      return S;
+    }
+  };
+
+  function bitOp(kind) {
+    const verbs = { check: 'проверим', set: 'вдигнем', clear: 'свалим', toggle: 'обърнем' };
+    const codes = {
+      check: [`unsigned mask = 1u << k;`, `bool isSet = (n & mask) != 0;`],
+      set: [`unsigned mask = 1u << k;`, `n = n | mask;`],
+      clear: [`unsigned mask = 1u << k;`, `mask = ~mask;`, `n = n & mask;`],
+      toggle: [`unsigned mask = 1u << k;`, `n = n ^ mask;`]
+    };
+    return {
+      inputs: ['a', 'k'], labels: { a: 'n' },
+      code: codes[kind],
+      build(n, b, k, w) {
+        const N = bitsOf(n, w), S = [];
+        S.push({ rows: [row('n', N, { [k]: 'focus' })], col: k, line: 0,
+          msg: `n = <b>${n}</b>. Искаме да ${verbs[kind]} <b>бит ${k}</b>. Първо правим <b>маска</b> — число, в което е вдигнат само бит ${k}.` });
+        let M = bitsOf(1, w);
+        S.push({ rows: [row('n', N), row('1', M, { 0: 'new' })], line: 0, msg: `Започваме от числото 1 — вдигнат е само бит 0.` });
+        for (let s = 1; s <= k; s++) {
+          M = shl1(M, w);
+          S.push({ rows: [row('n', N), row(`1 << ${s}`, M, {}, { anim: 'left' })], line: 0,
+            msg: `Изместваме с 1 наляво — единицата е вече на позиция ${s}.` });
+        }
+        let mLabel = 'mask';
+        S.push({ rows: [row('n', N), row(mLabel, M, { [k]: 'focus' })], col: k, line: 0, msg: `mask = 1 << ${k} = <b>${valOf(M)}</b>.` });
+        let applyLine = 1, f, opSym;
+        if (kind === 'clear') {
+          M = M.map(x => 1 - x); mLabel = '~mask';
+          S.push({ rows: [row('n', N), row(mLabel, M, { [k]: 'changed' })], col: k, line: 1,
+            msg: `Обръщаме маската с <b>~</b>: сега всички битове са 1, <b>освен бит ${k}</b>. Така AND ще запази всичко и ще нулира само него.` });
+          applyLine = 2;
+        }
+        if (kind === 'check' || kind === 'clear') { f = (x, y) => x & y; opSym = '&'; }
+        else if (kind === 'set') { f = (x, y) => x | y; opSym = '|'; }
+        else { f = (x, y) => x ^ y; opSym = '^'; }
+        const R = N.map((x, i) => f(x, M[i]));
+        const marks = {}; R.forEach((x, i) => { if (x !== N[i]) marks[i] = 'changed'; });
+        if (kind === 'check') marks[k] = 'focus';
+        const expl = {
+          check: `n & mask нулира всички битове, освен бит ${k}, който остава какъвто е бил: <b>${N[k]}</b>.`,
+          set: `n | mask: бит ${k} става ${N[k]} | 1 = <b>1</b>; останалите се запазват (x | 0 = x).${N[k] ? ' Битът вече беше вдигнат — нищо не се променя.' : ''}`,
+          clear: `n & ~mask: бит ${k} става ${N[k]} & 0 = <b>0</b>; останалите се запазват (x & 1 = x).${N[k] ? '' : ' Битът вече беше 0 — нищо не се променя.'}`,
+          toggle: `n ^ mask: бит ${k} се обръща ${N[k]} ^ 1 = <b>${1 - N[k]}</b>; останалите се запазват (x ^ 0 = x).`
+        }[kind];
+        S.push({ rows: [row('n', N), row(mLabel, M), row(`n ${opSym} ${mLabel}`, R, marks)], col: k, line: applyLine, msg: expl });
+        const r = valOf(R);
+        S.push({ rows: [row('n', N), row(mLabel, M), row(`n ${opSym} ${mLabel}`, R)], col: k, line: applyLine,
+          msg: kind === 'check'
+            ? `(n & mask) = ${r} ${r ? '≠ 0 → бит ' + k + ' е <b>вдигнат</b> (true)' : '= 0 → бит ' + k + ' <b>не е вдигнат</b> (false)'}.`
+            : `Резултат: n = <b>${r}</b> (${bin(R)}).` });
+        return S;
+      }
+    };
+  }
+
+  const COUNT = {
+    inputs: ['a'], labels: { a: 'n' },
+    code: [`unsigned count = 0;`, `while (n != 0) {`, `    count += n & 1;`, `    n >>= 1;`, `}`, `return count;`],
+    build(n0, b, k, w) {
+      let X = bitsOf(n0, w), count = 0; const S = [];
+      S.push({ rows: [row('n', X)], line: 0, vars: { count }, msg: `Броим единиците в n = <b>${n0}</b>. Гледаме най-десния бит и изместваме надясно, докато n стане 0.` });
+      for (;;) {
+        const v = valOf(X);
+        if (v === 0) { S.push({ rows: [row('n', X)], line: 1, vars: { count, n: 0 }, msg: `n == 0 — няма повече единици, излизаме от цикъла.` }); break; }
+        S.push({ rows: [row('n', X)], line: 1, vars: { count, n: v }, msg: `n = ${v} ≠ 0 — продължаваме.` });
+        const bit = X[0]; count += bit;
+        S.push({ rows: [row('n', X, { 0: 'focus' })], col: 0, line: 2, vars: { count, n: v },
+          msg: `n & 1 = <b>${bit}</b> — най-десният бит е ${bit}${bit ? ', броим го' : ', не го броим'}. count = <b>${count}</b>.` });
+        X = shr1(X);
+        S.push({ rows: [row('n', X, { [w - 1]: 'new' }, { anim: 'right', dropped: [bit] })], line: 3, vars: { count, n: valOf(X) },
+          msg: `n >>= 1 — изместваме надясно, обработеният бит отпада. n = ${valOf(X)}.` });
+      }
+      S.push({ rows: [row('n', X)], line: 5, vars: { count }, msg: `В ${n0} (${bin(bitsOf(n0, w)).replace(/^0+(?=.)/, '')}) има <b>${count}</b> вдигнати бита.` });
+      return S;
+    }
+  };
+
+  const POW2 = {
+    inputs: ['a'], labels: { a: 'n' },
+    code: [`bool isPowerOfTwo(unsigned n) {`, `    if (n == 0) return false;`, `    unsigned m = n - 1;`, `    return (n & m) == 0;`, `}`],
+    build(n, b, k, w) {
+      const N = bitsOf(n, w), S = [];
+      S.push({ rows: [row('n', N)], line: 0, msg: `n = <b>${n}</b>. Степените на 2 имат <b>точно един</b> вдигнат бит.` });
+      if (n === 0) { S.push({ rows: [row('n', N)], line: 1, msg: `n == 0 — нула не е степен на 2. Връщаме <b>false</b>.` }); return S; }
+      S.push({ rows: [row('n', N)], line: 1, msg: `n ≠ 0 — продължаваме.` });
+      const p = N.indexOf(1), M = bitsOf(n - 1, w), mk = {};
+      M.forEach((x, i) => { if (x !== N[i]) mk[i] = 'changed'; });
+      S.push({ rows: [row('n', N, { [p]: 'focus' }), row('n - 1', M, mk)], col: p, line: 2,
+        msg: `n − 1 = ${n - 1}: най-десният вдигнат бит на n (позиция ${p}) <b>се сваля</b>, а всички битове под него <b>се вдигат</b>.` });
+      const R = N.map((x, i) => x & M[i]), r = valOf(R);
+      const rk = {}; R.forEach((x, i) => { if (x) rk[i] = 'focus'; });
+      S.push({ rows: [row('n', N), row('n - 1', M), row('n & (n-1)', R, rk)], line: 3,
+        msg: r === 0
+          ? `n & (n − 1) = 0 → n има точно един вдигнат бит, значи <b>${n} = 2^${p}</b> е степен на 2. Връщаме <b>true</b>.`
+          : `n & (n − 1) = ${r} ≠ 0 → n има още вдигнати битове над позиция ${p}, значи <b>не е</b> степен на 2. Връщаме <b>false</b>.` });
+      return S;
+    }
+  };
+
+  const SWAP = {
+    inputs: ['a', 'b'],
+    code: [`a ^= b;   // a = a ^ b`, `b ^= a;   // b = b ^ (a ^ b) = стария a`, `a ^= b;   // a = (a ^ b) ^ a = стария b`],
+    build(a, b, k, w) {
+      let A = bitsOf(a, w), B = bitsOf(b, w); const S = [];
+      const diff = (X, Y) => { const m = {}; X.forEach((x, i) => { if (x !== Y[i]) m[i] = 'changed'; }); return m; };
+      S.push({ rows: [row('a', A), row('b', B)], msg: `a = <b>${a}</b>, b = <b>${b}</b>. Ще ги разменим <b>без</b> трета променлива, използвайки x ^ x = 0 и x ^ 0 = x.` });
+      let nA = A.map((x, i) => x ^ B[i]);
+      S.push({ rows: [row('a', nA, diff(nA, A)), row('b', B)], line: 0, msg: `a ^= b → a = <b>${valOf(nA)}</b>. Сега a пази „кои битове се различават" между двете числа.` });
+      A = nA;
+      let nB = B.map((x, i) => x ^ A[i]);
+      S.push({ rows: [row('a', A), row('b', nB, diff(nB, B))], line: 1, msg: `b ^= a → b = <b>${valOf(nB)}</b> — това е <b>старото a</b>!` });
+      B = nB;
+      nA = A.map((x, i) => x ^ B[i]);
+      S.push({ rows: [row('a', nA, diff(nA, A)), row('b', B)], line: 2, msg: `a ^= b → a = <b>${valOf(nA)}</b> — това е <b>старото b</b>!` });
+      S.push({ rows: [row('a', nA), row('b', B)], msg: `Готово: a = <b>${valOf(nA)}</b>, b = <b>${valOf(B)}</b> — разменени са.` });
+      return S;
+    }
+  };
+
+  const TOBIN = {
+    inputs: ['a'], labels: { a: 'n' },
+    code: [`int i = 0;`, `while (n > 0) {`, `    bit[i] = n % 2;   // или n & 1`, `    n = n / 2;        // или n >> 1`, `    i++;`, `}`],
+    build(n0, b, k, w) {
+      const R = Array(w).fill(null), S = [];
+      let n = n0, i = 0;
+      S.push({ rows: [row('двоично', R)], line: 0, vars: { n }, msg: `Превръщаме <b>${n0}</b> в двоична система: делим на 2 и записваме остатъците.` });
+      while (n > 0) {
+        const r = n % 2, q = Math.floor(n / 2);
+        R[i] = r;
+        S.push({ rows: [row('двоично', R, { [i]: 'new' })], col: i, line: 2, vars: { n, i },
+          msg: `${n} % 2 = <b>${r}</b> → бит ${i} = ${r}.` });
+        S.push({ rows: [row('двоично', R)], line: 3, vars: { n: q, i },
+          msg: `n = ${n} / 2 = <b>${q}</b>.` });
+        n = q; i++;
+      }
+      const marks = {};
+      for (let j = 0; j < w; j++) if (R[j] === null) { R[j] = 0; marks[j] = 'dim'; }
+      S.push({ rows: [row('двоично', R, marks)], line: 1, vars: { n: 0 },
+        msg: `n == 0 — край. Остатъците, прочетени <b>отзад напред</b>: ${n0} = <b>${n0 ? bin(R).replace(/^0+/, '') : '0'}</b>₂. Останалите битове са водещи нули.` });
+      return S;
+    }
+  };
+
+  const OPS = {
+    and: { name: 'a & b', group: 'Основни оператори', ...binOp('&', (x, y) => x & y, (x, y, r) => r ? 'и двата са 1' : 'поне един е 0') },
+    or: { name: 'a | b', group: 'Основни оператори', ...binOp('|', (x, y) => x | y, (x, y, r) => r ? 'поне един е 1' : 'и двата са 0') },
+    xor: { name: 'a ^ b', group: 'Основни оператори', ...binOp('^', (x, y) => x ^ y, (x, y, r) => r ? 'различни са' : 'еднакви са') },
+    not: { name: '~a', group: 'Основни оператори', ...NOT },
+    shl: { name: 'a << k', group: 'Основни оператори', ...shiftOp('left') },
+    shr: { name: 'a >> k', group: 'Основни оператори', ...shiftOp('right') },
+    check: { name: 'проверка на бит k', group: 'Маски', ...bitOp('check') },
+    set: { name: 'вдигане на бит k', group: 'Маски', ...bitOp('set') },
+    clear: { name: 'сваляне на бит k', group: 'Маски', ...bitOp('clear') },
+    toggle: { name: 'обръщане на бит k', group: 'Маски', ...bitOp('toggle') },
+    tobin: { name: 'десетично → двоично', group: 'Трикове', ...TOBIN },
+    count: { name: 'брой единици', group: 'Трикове', ...COUNT },
+    pow2: { name: 'степен на 2?', group: 'Трикове', ...POW2 },
+    swap: { name: 'размяна с XOR', group: 'Трикове', ...SWAP }
+  };
+
+  // ---------- state ----------
+  const st = { w: 8, op: 'and', steps: [], cur: 0, prev: -1, timer: null };
+  const SPEEDS = [0.25, 0.5, 1, 2, 4];
+  const $ = id => document.getElementById(id);
+  const stage = $('stage');
+
+  // ---------- rendering ----------
+  function render() {
+    const s = st.steps[st.cur], w = st.w;
+    if (!s) return;
+    const animate = st.cur === st.prev + 1;
+    const gap = i => (i + 1) % 4 === 0 && i !== w - 1 ? ' gap' : '';
+    let h = '<div class="grid"><div class="r"><div class="lbl"></div><div class="cells">';
+    for (let i = w - 1; i >= 0; i--) {
+      h += `<div class="cell h${gap(i)}${s.col === i ? ' colhl' : ''}" title="бит ${i}, тегло 2^${i} = ${2 ** i}"><span>${i}</span>${w <= 8 ? `<small>${2 ** i}</small>` : ''}</div>`;
+    }
+    h += '</div><div class="val"></div></div>';
+    for (const r of s.rows) {
+      h += `<div class="r"><div class="lbl mono">${r.label}</div><div class="cells">`;
+      for (let i = w - 1; i >= 0; i--) {
+        const b = r.bits[i];
+        const cls = b === null ? 'unk' : b ? 'one' : 'zero';
+        const mark = r.marks[i] ? ' ' + r.marks[i] : '';
+        const col = s.col === i ? ' colhl' : '';
+        const an = animate && r.anim ? ` class="anim-${r.anim}"` : '';
+        h += `<div class="cell ${cls}${mark}${col}${gap(i)}"><span${an}>${b === null ? '?' : b}</span></div>`;
+      }
+      h += '</div>';
+      if (r.bits.includes(null)) h += '<div class="val mono">= ?</div>';
+      else { const v = valOf(r.bits); h += `<div class="val mono">= ${v}<small>${hex(v, w)}</small></div>`; }
+      if (r.dropped && r.dropped.length) h += `<div class="drop mono" title="битове, които излязоха извън числото">отпаднали: ${r.dropped.join(' ')}</div>`;
+      h += '</div>';
+    }
+    h += '</div>';
+    h += `<div class="legend">
+      <span><i style="background:var(--one);border-color:var(--one)"></i>1</span>
+      <span><i style="background:var(--zero)"></i>0</span>
+      <span><i style="border-color:var(--focus)"></i>разглеждан бит</span>
+      <span><i style="border-color:var(--new)"></i>нов бит</span>
+      <span><i style="border-color:var(--changed)"></i>променен бит</span>
+    </div>`;
+    stage.innerHTML = h;
+
+    $('status').innerHTML = s.msg;
+    $('vars').innerHTML = s.vars ? Object.entries(s.vars).map(([k, v]) => `<span class="var mono">${k} = ${v}</span>`).join('') : '';
+    const code = OPS[st.op].code;
+    $('code').innerHTML = code.map((l, i) => `<div class="${s.line === i ? 'hl' : ''}">${escapeHtml(l)}</div>`).join('');
+    $('progress').max = st.steps.length - 1;
+    $('progress').value = st.cur;
+    $('stepno').textContent = `${st.cur + 1} / ${st.steps.length}`;
+    st.prev = st.cur;
+  }
+  const escapeHtml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  // ---------- playback ----------
+  function go(i) { st.cur = Math.max(0, Math.min(st.steps.length - 1, i)); render(); }
+  function stop() { clearInterval(st.timer); st.timer = null; $('bPlay').textContent = '▶'; }
+  function play() {
+    if (st.cur >= st.steps.length - 1) { st.prev = -1; go(0); }
+    $('bPlay').textContent = '⏸';
+    clearInterval(st.timer);
+    st.timer = setInterval(() => {
+      if (st.cur >= st.steps.length - 1) return stop();
+      go(st.cur + 1);
+    }, 1100 / SPEEDS[$('speed').value]);
+  }
+  const toggle = () => st.timer ? stop() : play();
+
+  // ---------- build ----------
+  function build(autoplay) {
+    stop();
+    const op = OPS[st.op], w = st.w, max = 2 ** w - 1;
+    $('err').textContent = '';
+    const vals = {};
+    for (const f of op.inputs) {
+      const raw = $('in' + f.toUpperCase()).value;
+      const v = parseNum(raw);
+      const lbl = (op.labels && op.labels[f]) || f;
+      if (v === null) { $('err').textContent = `„${lbl}" трябва да е неотрицателно цяло число.`; return; }
+      if (f === 'k') {
+        if (v > w - 1) { $('err').textContent = `k трябва да е между 0 и ${w - 1} (отместване с ≥ ${w} е недефинирано поведение).`; return; }
+      } else if (v > max) { $('err').textContent = `„${lbl}" не се събира в ${w} бита (макс. ${max}).`; return; }
+      vals[f] = v;
+    }
+    st.steps = op.build(vals.a ?? 0, vals.b ?? 0, vals.k ?? 0, w);
+    st.prev = -1;
+    go(0);
+    if (autoplay) play();
+  }
+
+  function selectOp(key) {
+    st.op = key;
+    const op = OPS[key];
+    document.querySelectorAll('.op').forEach(b => b.classList.toggle('on', b.dataset.op === key));
+    for (const f of ['a', 'b', 'k']) {
+      $('f' + f.toUpperCase()).style.display = op.inputs.includes(f) ? '' : 'none';
+      $('l' + f.toUpperCase()).textContent = (op.labels && op.labels[f]) || (f === 'k' ? 'k (позиция / брой)' : f);
+    }
+    build(false);
+  }
+
+  // ---------- UI wiring ----------
+  const groups = {};
+  for (const [key, op] of Object.entries(OPS)) (groups[op.group] ||= []).push(key);
+  $('opGroups').innerHTML = Object.entries(groups).map(([g, keys]) =>
+    `<div class="group"><div class="group-name">${g}</div><div class="ops">${keys.map(k =>
+      `<button class="op mono" data-op="${k}">${escapeHtml(OPS[k].name)}</button>`).join('')}</div></div>`).join('');
+  document.querySelectorAll('.op').forEach(b => b.addEventListener('click', () => selectOp(b.dataset.op)));
+
+  document.querySelectorAll('#widthSeg button').forEach(b => b.addEventListener('click', () => {
+    st.w = +b.dataset.w;
+    document.querySelectorAll('#widthSeg button').forEach(x => x.classList.toggle('on', x === b));
+    stage.className = 'stage w' + st.w;
+    build(false);
+  }));
+
+  $('go').addEventListener('click', () => build(true));
+  $('rnd').addEventListener('click', () => {
+    const lim = st.w === 8 ? 256 : st.w === 16 ? 4096 : 65536;
+    $('inA').value = Math.floor(Math.random() * lim);
+    $('inB').value = Math.floor(Math.random() * lim);
+    $('inK').value = Math.floor(Math.random() * Math.min(st.w, 8));
+    build(false);
+  });
+  ['inA', 'inB', 'inK'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') build(true); }));
+
+  $('bFirst').onclick = () => { stop(); go(0); };
+  $('bPrev').onclick = () => { stop(); go(st.cur - 1); };
+  $('bNext').onclick = () => { stop(); go(st.cur + 1); };
+  $('bLast').onclick = () => { stop(); go(st.steps.length - 1); };
+  $('bPlay').onclick = toggle;
+  $('progress').addEventListener('input', e => { stop(); go(+e.target.value); });
+  $('speed').addEventListener('input', e => {
+    $('speedLbl').textContent = SPEEDS[e.target.value] + '×';
+    if (st.timer) play();
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
+    if (e.key === ' ') { e.preventDefault(); toggle(); }
+    else if (e.key === 'ArrowRight') { stop(); go(st.cur + 1); }
+    else if (e.key === 'ArrowLeft') { stop(); go(st.cur - 1); }
+    else if (e.key === 'Home') { stop(); go(0); }
+    else if (e.key === 'End') { stop(); go(st.steps.length - 1); }
+  });
+
+  selectOp('and');
+})();
+</script>
+</body>
+</html>
