@@ -1,0 +1,8 @@
+﻿  tasksWeek09.cpp
+C:\Users\Ivana\source\repos\ivana6BG\UP-Practicum-3group\Week09\tasks\tasksWeek09\tasksWeek09\tasksWeek09.cpp(102,29): warning C4267: 'return': conversion from 'size_t' to 'int', possible loss of data
+C:\Users\Ivana\source\repos\ivana6BG\UP-Practicum-3group\Week09\tasks\tasksWeek09\tasksWeek09\tasksWeek09.cpp(129,13): warning C4244: '+=': conversion from 'double' to 'unsigned int', possible loss of data
+C:\Users\Ivana\source\repos\ivana6BG\UP-Practicum-3group\Week09\tasks\tasksWeek09\tasksWeek09\tasksWeek09.cpp(155,36): warning C4267: 'argument': conversion from 'size_t' to 'unsigned int', possible loss of data
+C:\Users\Ivana\source\repos\ivana6BG\UP-Practicum-3group\Week09\tasks\tasksWeek09\tasksWeek09\tasksWeek09.cpp(155,17): warning C4267: 'argument': conversion from 'size_t' to 'unsigned int', possible loss of data
+C:\Users\Ivana\source\repos\ivana6BG\UP-Practicum-3group\Week09\tasks\tasksWeek09\tasksWeek09\tasksWeek09.cpp(169,36): warning C4267: 'argument': conversion from 'size_t' to 'unsigned int', possible loss of data
+C:\Users\Ivana\source\repos\ivana6BG\UP-Practicum-3group\Week09\tasks\tasksWeek09\tasksWeek09\tasksWeek09.cpp(169,17): warning C4267: 'argument': conversion from 'size_t' to 'unsigned int', possible loss of data
+  tasksWeek09.vcxproj -> C:\Users\Ivana\source\repos\ivana6BG\UP-Practicum-3group\Week09\tasks\tasksWeek09\x64\Debug\tasksWeek09.exe
